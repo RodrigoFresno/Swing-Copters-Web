@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#20ad38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swing Copters">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>Swing Copters</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8dd8e8;touch-action:none;font-family:Arial,sans-serif}body{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}#hud{position:absolute;inset:env(safe-area-inset-top) 0 0;pointer-events:none;color:white;text-align:center;text-shadow:0 2px 3px #234b55;font-weight:900}#score{font-size:46px;padding-top:16px}#hint{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));width:100%;font-size:12px;letter-spacing:1.2px}#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#173b4938;color:#fff;text-align:center}#panel{padding:24px 26px;border:3px solid #fff;border-radius:18px;background:#f9fff0ee;color:#315461;box-shadow:0 8px 0 #31546155;max-width:86%;text-shadow:none}#panel h1{font-size:clamp(27px,8vw,40px);margin:0 0 8px}#panel p{font-weight:700;line-height:1.45}button{border:0;border-radius:12px;background:#ffcf4a;color:#5c4820;font-size:19px;font-weight:900;padding:13px 26px;box-shadow:0 5px 0 #d69b24}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="score">0</div><div id="hint">TOQUE NA TELA PARA TROCAR A DIREÇÃO</div></div>
+<div id="overlay"><div id="panel"><h1>SWING COPTERS</h1><p>Toque para mudar de direção.<br>Desvie das barras e suba o máximo que conseguir.</p><button id="start">JOGAR</button></div></div>
+<script>
+(()=>{const c=document.querySelector('#game'),x=c.getContext('2d'),scoreBox=document.querySelector('#score'),overlay=document.querySelector('#overlay'),panel=document.querySelector('#panel');let w,h,dpr=1,active=false,score=0,best=0,last=0,scroll=0,p,obs=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function size(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);if(!active)draw()}addEventListener('resize',size);
+function start(){score=0;scroll=0;obs=[];p={x:w/2,y:h*.72,dir:1,rot:0};for(let i=0;i<5;i++)obs.push({y:h*.52-i*158,gap:rnd(w*.28,w*.72),passed:false});scoreBox.textContent='0';active=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(tick)}
+function tap(){if(!active){start();return}p.dir*=-1}c.addEventListener('pointerdown',e=>{e.preventDefault();tap()},{passive:false});document.querySelector('#start').onclick=e=>{e.stopPropagation();start()};
+function bg(){let g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#77cfe2');g.addColorStop(1,'#d7f2e7');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='#ffffff55';for(let i=0;i<6;i++){let a=(i*149+scroll*.15)%(w+80)-40,b=(i*97+h*.12)%h;x.beginPath();x.ellipse(a,b,30,9,0,0,7);x.fill()}x.fillStyle='#65b9ad';x.beginPath();x.moveTo(0,h*.88);for(let a=0;a<=w;a+=24)x.lineTo(a,h*.85+Math.sin(a*.013+scroll*.003)*13);x.lineTo(w,h);x.lineTo(0,h);x.fill()}
+function obstacle(o){let gap=Math.min(116,w*.34),cx=o.gap;x.fillStyle='#f4b94e';x.strokeStyle='#946638';x.lineWidth=3;for(let s of [-1,1]){let bx=cx+s*(gap/2+35);x.fillRect(bx-35,o.y-8,70,16);x.strokeRect(bx-35,o.y-8,70,16);x.fillStyle='#e78e3c';x.fillRect(bx-6,o.y-35,12,29);x.strokeRect(bx-6,o.y-35,12,29);x.fillStyle='#f4b94e'}x.fillStyle='#b7783d';x.fillRect(cx-gap/2-4,o.y-13,gap+8,6)}
+function player(){x.save();x.translate(p.x,p.y);x.rotate(p.rot);x.fillStyle='#f7ca4d';x.strokeStyle='#514436';x.lineWidth=3;x.beginPath();x.ellipse(0,0,14,18,0,0,7);x.fill();x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(5,-5,4,0,7);x.fill();x.fillStyle='#222';x.beginPath();x.arc(6,-5,1.7,0,7);x.fill();x.fillStyle='#e64d43';x.fillRect(-12,-17,24,5);x.fillStyle='#eee';x.fillRect(-3,-29,6,12);x.restore();x.strokeStyle='#555';x.lineWidth=3;x.beginPath();x.moveTo(p.x-22,p.y-32);x.lineTo(p.x+22,p.y-32);x.stroke()}
+function draw(){bg();obs.forEach(obstacle);if(p)player()}
+function finish(){active=false;best=Math.max(best,score);overlay.style.display='flex';panel.innerHTML='<h1>FIM DE JOGO</h1><p>Pontuação: '+score+'<br>Recorde: '+best+'</p><button id="again">JOGAR DE NOVO</button>';document.querySelector('#again').onclick=start}
+function tick(t){if(!active)return;let dt=Math.min((t-last)/16.67,2);last=t;scroll+=dt*8;p.y-=2.1*dt;p.x+=p.dir*2.7*dt;p.rot+=(p.dir*.08-p.rot)*.18;if(p.x<16||p.x>w-16){finish()}for(let o of obs){o.y+=2.15*dt;if(!o.passed&&o.y>p.y+18){o.passed=true;score++;scoreBox.textContent=score}if(Math.abs(o.y-p.y)<15){let gap=Math.min(116,w*.34);if(p.x<o.gap-gap/2||p.x>o.gap+gap/2)finish()}}while(obs.length&&obs[0].y>h+40)obs.shift();let top=obs.length?Math.min(...obs.map(o=>o.y)):h;if(top>0)obs.push({y:top-158,gap:rnd(w*.25,w*.75),passed:false});draw();if(active)requestAnimationFrame(tick)}
+size();p={x:w/2,y:h*.72,dir:1,rot:0};draw();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script></body></html>
