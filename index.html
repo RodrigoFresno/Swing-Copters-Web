@@ -51,8 +51,8 @@ atlas.onload = function () { atlasReady = true; };
 
 /* ---------- áudio: elementos <audio> nativos, destravados no 1º toque ---------- */
 var SOUND_POOL = {
-  fan: 3, steer: 3, point: 2, coin: 3, flip: 2, fcoin: 1, fun: 1,
-  crash: 1, sfx_die: 1, sfx_hit: 2, sfx_swooshing: 1, sfx_wing: 2
+  fan: 1, steer: 2, point: 1, coin: 1, flip: 1, fcoin: 1, fun: 1,
+  crash: 1, sfx_die: 1, sfx_hit: 1, sfx_swooshing: 1, sfx_wing: 1
 };
 var sounds = {}, audioUnlocked = false;
 Object.keys(SOUND_POOL).forEach(function (name) {
@@ -65,7 +65,10 @@ Object.keys(SOUND_POOL).forEach(function (name) {
     sounds[name].els.push(a);
   }
 });
+var unlockTries = 0;
 function unlockAudio() {
+  if (unlockTries >= 3) return;
+  unlockTries++;
   Object.keys(sounds).forEach(function (name) {
     sounds[name].els.forEach(function (a) {
       if (a._unlocked) return;
@@ -73,7 +76,7 @@ function unlockAudio() {
         a.muted = false;
         if (isFinite(a.duration) && a.duration > 0.05) a.currentTime = a.duration - 0.02;
         var p = a.play();
-        if (p && p.catch) p.catch(function () {});
+        if (p && p.then) p.then(function () { a._unlocked = true; }, function () {});
       } catch (e) {}
     });
   });
@@ -84,12 +87,9 @@ function playSound(name) {
   var a = s.els[s.idx % s.els.length];
   s.idx++;
   try {
-    a.muted = false;
-    try { a.currentTime = 0; } catch (e) {}
+    if (a.currentTime > 0.01) a.currentTime = 0;
     var p = a.play();
-    if (p && p.catch) p.catch(function () {
-      try { a.load(); var p2 = a.play(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) {}
-    });
+    if (p && p.catch) p.catch(function () {});
   } catch (e) {}
 }
 
@@ -399,7 +399,6 @@ function onRelease(p) {
   if (btn && btn.id === id) buttonAction(id);
 }
 window.addEventListener('touchstart', function () { unlockAudio(); }, { passive: true });
-window.addEventListener('pointerup', function () { unlockAudio(); });
 canvas.addEventListener('pointerdown', function (e) {
   e.preventDefault();
   onPress(toGameCoords(e.clientX, e.clientY));
