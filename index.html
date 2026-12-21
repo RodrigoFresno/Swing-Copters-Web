@@ -510,7 +510,7 @@ function update(dtFrame, dtPhys) {
   }
 
   /* ---- jogo ---- */
-  var speedFactor = bear.dead ? 1 : 1 + score * 0.002;
+  var speedFactor = bear.dead ? 1 : 1.12 + score * 0.002;
   var dtS = dtPhys * speedFactor;
   var dy = 0;
 
@@ -606,7 +606,7 @@ function update(dtFrame, dtPhys) {
   }
 
   /* martelos + colisão + ponto */
-  cranes.forEach(function (c) { updateCraneAngle(c, dtFrame); });
+  cranes.forEach(function (c) { updateCraneAngle(c, dtFrame * speedFactor); });
   if (!bear.dead && bear.wheels === 'flying') {
     var box = { x1: bear.x - 10, x2: bear.x + 43, y1: bear.y - 15, y2: bear.y + 55 };
     for (var k = 0; k < cranes.length; k++) {
