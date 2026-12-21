@@ -50,48 +50,88 @@ var atlasReady = false;
 atlas.onload = function () { atlasReady = true; };
 
 /* ---------- áudio: elementos <audio> nativos, destravados no 1º toque ---------- */
-var SOUND_POOL = {
-  fan: 1, steer: 2, point: 1, coin: 1, flip: 1, fcoin: 1, fun: 1,
-  crash: 1, sfx_die: 1, sfx_hit: 1, sfx_swooshing: 1, sfx_wing: 1
-};
-var sounds = {}, audioUnlocked = false;
-Object.keys(SOUND_POOL).forEach(function (name) {
-  sounds[name] = { idx: 0, els: [] };
-  for (var i = 0; i < SOUND_POOL[name]; i++) {
-    var a = new Audio('sounds/' + name + '.mp3');
-    a.preload = 'auto';
-    a._unlocked = false;
-    a.addEventListener('playing', function () { a._unlocked = true; });
-    sounds[name].els.push(a);
-  }
-});
-var unlockTries = 0;
-function unlockAudio() {
-  if (unlockTries >= 3) return;
-  unlockTries++;
-  Object.keys(sounds).forEach(function (name) {
-    sounds[name].els.forEach(function (a) {
-      if (a._unlocked) return;
+var SOUND_NAMES = ['fan','steer','point','coin','flip','fcoin','fun','crash','sfx_die','sfx_hit','sfx_swooshing','sfx_wing'];
+var audioCtx = null, soundBuffers = {}, nativeSounds = null;
+function initNativeSounds() {
+  if (nativeSounds) return;
+  nativeSounds = {};
+  SOUND_NAMES.forEach(function (name) {
+    var els = [];
+    var n = name === 'steer' ? 2 : 1;
+    for (var i = 0; i < n; i++) {
+      var a = new Audio('sounds/' + name + '.mp3');
+      a.preload = 'auto';
+      els.push(a);
+    }
+    nativeSounds[name] = { idx: 0, els: els };
+  });
+}
+function unlockNativeSounds() {
+  initNativeSounds();
+  Object.keys(nativeSounds).forEach(function (name) {
+    nativeSounds[name].els.forEach(function (a) {
       try {
         a.muted = false;
         if (isFinite(a.duration) && a.duration > 0.05) a.currentTime = a.duration - 0.02;
         var p = a.play();
-        if (p && p.then) p.then(function () { a._unlocked = true; }, function () {});
+        if (p && p.catch) p.catch(function () {});
       } catch (e) {}
     });
   });
 }
-function playSound(name) {
-  var s = sounds[name];
-  if (!s) return;
-  var a = s.els[s.idx % s.els.length];
-  s.idx++;
+function unlockAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return;
+  }
   try {
-    if (a.currentTime > 0.01) a.currentTime = 0;
-    var p = a.play();
-    if (p && p.catch) p.catch(function () {});
-  } catch (e) {}
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('sem WebAudio');
+    audioCtx = new AC();
+    audioCtx.resume();
+    var silent = audioCtx.createBuffer(1, 1, 22050);
+    var src = audioCtx.createBufferSource();
+    src.buffer = silent;
+    src.connect(audioCtx.destination);
+    src.start(0);
+    SOUND_NAMES.forEach(function (name) {
+      fetch('sounds/' + name + '.mp3')
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (ab) {
+          audioCtx.decodeAudioData(ab, function (buf) { soundBuffers[name] = buf; }, function () {});
+        })
+        .catch(function () {});
+    });
+  } catch (e) {
+    audioCtx = null;
+    unlockNativeSounds();
+  }
 }
+function playSound(name) {
+  if (audioCtx && soundBuffers[name]) {
+    try {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var src = audioCtx.createBufferSource();
+      src.buffer = soundBuffers[name];
+      src.connect(audioCtx.destination);
+      src.start(0);
+    } catch (e) {}
+    return;
+  }
+  if (!audioCtx && nativeSounds && nativeSounds[name]) {
+    var s = nativeSounds[name];
+    var a = s.els[s.idx % s.els.length];
+    s.idx++;
+    try {
+      if (a.currentTime > 0.01) a.currentTime = 0;
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+}
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+});
 
 /* ---------- easing (Penner, como no original) ---------- */
 function easeLinear(t) { return t; }
